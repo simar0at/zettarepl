@@ -41,6 +41,7 @@ class ReplicationTask:
                  restrict_schedule: CronSchedule,
                  only_matching_schedule: bool,
                  readonly: ReadOnlyBehavior,
+                 mount: bool,
                  allow_from_scratch: bool,
                  only_from_scratch: bool,
                  hold_pending_snapshots: bool,
@@ -73,6 +74,7 @@ class ReplicationTask:
         self.restrict_schedule = restrict_schedule
         self.only_matching_schedule = only_matching_schedule
         self.readonly = readonly
+        self.mount = mount
         self.allow_from_scratch = allow_from_scratch
         self.only_from_scratch = only_from_scratch
         self.hold_pending_snapshots = hold_pending_snapshots
@@ -107,6 +109,7 @@ class ReplicationTask:
         data.setdefault("name-regex", None)
         data.setdefault("only-matching-schedule", False)
         data.setdefault("readonly", "ignore")
+        data.setdefault("mount", True)
         data.setdefault("allow-from-scratch", False)
         data.setdefault("only-from-scratch", False)
         data.setdefault("hold-pending-snapshots", False)
@@ -196,7 +199,7 @@ class ReplicationTask:
 
             data.setdefault("also-include-naming-schema", [])
 
-            if not resolved_periodic_snapshot_tasks and not data["also-include-naming-schema"] and not data["name-regex"]:
+            if not (resolved_periodic_snapshot_tasks or data["also-include-naming-schema"] or data["name-regex"]):
                 raise ValueError(
                     "You must at least provide either periodic-snapshot-tasks or also-include-naming-schema or "
                     "name-regex for push replication task"
@@ -223,6 +226,9 @@ class ReplicationTask:
                 name_pattern = compile_name_regex(data["name-regex"])
             except Exception as e:
                 raise ValueError(f"Invalid name-regex: {e}")
+
+            if resolved_periodic_snapshot_tasks:
+                raise ValueError("periodic-snapshot-tasks can't be used with name-regex")
 
             if data["also-include-naming-schema"]:
                 raise ValueError("naming-schema/also-include-naming-schema can't be used with name-regex")
@@ -256,6 +262,7 @@ class ReplicationTask:
                    restrict_schedule,
                    data["only-matching-schedule"],
                    ReadOnlyBehavior(data["readonly"]),
+                   data["mount"],
                    data["allow-from-scratch"],
                    data["only-from-scratch"],
                    data["hold-pending-snapshots"],
